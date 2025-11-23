@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#2b7cff" />
+  <title>Sistema de Contagem de Gado (App)</title>
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f4f4f4; }
+    h1 { text-align: center; }
+    .card { background: #fff; padding: 20px; margin: 10px 0; border-radius: 10px; box-shadow: 0 2px 5px rgba(0,0,0,0.2); }
+    label { font-weight: bold; }
+    input, textarea { width: 100%; padding: 10px; margin-top: 5px; margin-bottom: 15px; border-radius: 5px; border: 1px solid #ccc; box-sizing: border-box; }
+    .resultado { margin-top: 10px; font-size: 18px; font-weight: bold; text-align: center; }
+    .fixed-total { position: fixed; left: 20px; right: 20px; bottom: 20px; background: #2b7cff; color: white; padding: 12px; border-radius: 12px; text-align: center; font-weight: bold; box-shadow: 0 6px 18px rgba(0,0,0,0.2); }
+    .controls { display:flex; gap:10px; }
+    .controls button { flex:1; padding:10px; border-radius:8px; border:none; font-weight:bold; }
+  </style>
+</head>
+<body>
+  <h1>Sistema de Contagem de Gado</h1>
+
+  <div class="card">
+    <label>Vacas</label>
+    <input type="number" id="vacas" placeholder="Quantidade">
+
+    <label>Bois</label>
+    <input type="number" id="bois" placeholder="Quantidade">
+
+    <label>Bezerros</label>
+    <input type="number" id="bezerros" placeholder="Quantidade">
+
+    <label>Bezerras</label>
+    <input type="number" id="bezerras" placeholder="Quantidade">
+
+    <label>Novilhas</label>
+    <input type="number" id="novilhas" placeholder="Quantidade">
+
+    <label>Garrotes</label>
+    <input type="number" id="garrotes" placeholder="Quantidade">
+
+    <div class="resultado" id="resultado"></div>
+
+    <label>Anotações</label>
+    <textarea id="anotacoes" placeholder="Escreva aqui..." style="height:120px;"></textarea>
+
+    <div class="controls">
+      <button id="limpar">Limpar</button>
+      <button id="exportar">Exportar Backup</button>
+    </div>
+  </div>
+
+  <div class="fixed-total" id="fixedTotal">Total: 0</div>
+
+  <script>
+    // --- cálculo automático e UI ---
+    function calcular() {
+      const vacas = Number(document.getElementById('vacas').value) || 0;
+      const bois = Number(document.getElementById('bois').value) || 0;
+      const bezerros = Number(document.getElementById('bezerros').value) || 0;
+      const bezerras = Number(document.getElementById('bezerras').value) || 0;
+      const novilhas = Number(document.getElementById('novilhas').value) || 0;
+      const garrotes = Number(document.getElementById('garrotes').value) || 0;
+      const total = vacas + bois + bezerros + bezerras + novilhas + garrotes;
+      document.getElementById('resultado').innerText = "Total de Cabeças: " + total;
+      document.getElementById('fixedTotal').innerText = "Total: " + total;
+    }
+
+    // --- salvamento automático (localStorage) ---
+    function salvar() {
+      const dados = {
+        vacas: document.getElementById('vacas').value,
+        bois: document.getElementById('bois').value,
+        bezerros: document.getElementById('bezerros').value,
+        bezerras: document.getElementById('bezerras').value,
+        novilhas: document.getElementById('novilhas').value,
+        garrotes: document.getElementById('garrotes').value,
+        anotacoes: document.getElementById('anotacoes').value,
+        atualizadoEm: new Date().toISOString()
+      };
+      localStorage.setItem('contagemGado', JSON.stringify(dados));
+    }
+
+    function carregar() {
+      const salvo = localStorage.getItem('contagemGado');
+      if (!salvo) return;
+      const dados = JSON.parse(salvo);
+      document.getElementById('vacas').value = dados.vacas || '';
+      document.getElementById('bois').value = dados.bois || '';
+      document.getElementById('bezerros').value = dados.bezerros || '';
+      document.getElementById('bezerras').value = dados.bezerras || '';
+      document.getElementById('novilhas').value = dados.novilhas || '';
+      document.getElementById('garrotes').value = dados.garrotes || '';
+      document.getElementById('anotacoes').value = dados.anotacoes || '';
+      calcular();
+    }
+
+    document.querySelectorAll('input, textarea').forEach(campo => {
+      campo.addEventListener('input', () => { calcular(); salvar(); });
+    });
+
+    document.getElementById('limpar').addEventListener('click', () => {
+      if (!confirm('Limpar todos os dados salvos?')) return;
+      localStorage.removeItem('contagemGado');
+      document.querySelectorAll('input, textarea').forEach(i => i.value = '');
+      calcular();
+    });
+
+    document.getElementById('exportar').addEventListener('click', () => {
+      const salvo = localStorage.getItem('contagemGado') || '{}';
+      const blob = new Blob([salvo], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'backup_contagem_gado_' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    carregar();
+
+    // --- transformar em PWA sem arquivos separados (gera manifest e service worker dinamicamente) ---
+    // Cria e registra um manifest em runtime (para permitir instalação sem servidor separado)
+    const manifest = {
+      name: 'Contagem de Gado',
+      short_name: 'Gado',
+      start_url: '.',
+      display: 'standalone',
+      background_color: '#ffffff',
+      theme_color: '#2b7cff',
+      icons: [
+        { src: 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192"><rect width="100%" height="100%" fill="%232b7cff"/><text x="50%" y="55%" font-size="60" text-anchor="middle" fill="white">G</text></svg>', sizes: '192x192', type: 'image/svg+xml' }
+      ]
+    };
+    const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+    const manifestURL = URL.createObjectURL(manifestBlob);
+    const link = document.createElement('link');
+    link.rel = 'manifest';
+    link.href = manifestURL;
+    document.head.appendChild(link);
+
+    // Service Worker simples (cache-first) — criado dinamicamente
+    if ('serviceWorker' in navigator) {
+      const swCode = `self.addEventListener('install', event => { self.skipWaiting(); });
+self.addEventListener('activate', event => { self.clients.claim(); });
+self.addEventListener('fetch', event => {
+  // Tenta responder do cache primeiro, senão busca da rede
+  event.respondWith(
+    caches.match(event.request).then(resp => resp || fetch(event.request))
+  );
+});`;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(()=>{/* registro pode falhar em alguns contextos locais */});
+    }
+
+    // Sugestão para usuário — instalar no Android
+    window.addEventListener('load', () => {
+      // Mostra instrução simples se for Android/Chrome
+      const ua = navigator.userAgent.toLowerCase();
+      if (ua.includes('android') && ua.includes('chrome')) {
+        setTimeout(() => {
+          if (!localStorage.getItem('mostrouInstrucao')) {
+            alert('Dica: para instalar como app, abra o menu do Chrome e escolha "Adicionar à tela inicial".');
+            localStorage.setItem('mostrouInstrucao', '1');
+          }
+        }, 1200);
+      }
+    });
+  </script>
+</body>
+</html>
